@@ -1,39 +1,41 @@
-import express, { Application, Request, Response } from 'express'
-import { TodoRouter } from './routers/todo.router'
-import cors from 'cors'
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import dotenv from 'dotenv';
 
-class App {
-    private app: Application
-    private port: number
+import authRoutes from './routes/auth';
+import dashboardRoutes from './routes/dashboard';
 
-    constructor(port: number) {
-        this.port = port
-        this.app = express()
+dotenv.config();
 
-        this.initMiddlewares()
-        this.initRoutes()
-    }
+const app = express();
 
-    private initMiddlewares() {
-        this.app.use(cors({
-            origin: 'http://localhost:3000'
-        }))
-        this.app.use(express.json())
-    }
+// Middleware
+app.use(helmet());
+app.use(cors());
+app.use(morgan('combined'));
+app.use(express.json());
 
-    private initRoutes() {
-        this.app.use('/api/todos', TodoRouter)
-        this.app.use('/', (req: Request, res: Response) => {
-            res.status(200).send({ message: 'hello world' })
-        })
-    }
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
-    public listen() {
-        this.app.listen(this.port, () => {
-            console.log(`Server running at http://localhost:${this.port}`)
-        })
-    }
-}
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
 
-const server = new App(8000)
-server.listen()
+// Error handling
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error(err.stack);
+  res.status(500).json({ error: 'Something went wrong!' });
+});
+
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+
+export default app;
